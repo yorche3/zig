@@ -1,0 +1,10 @@
+zig-out/
+.zig-cache/
+zig-cache/
+efficient_sort
+efficient_sort.exe
+*.o
+*.a
+*.so
+*.dylib
+*.dll
