@@ -1,36 +1,36 @@
-//! efficient_sort — ordenamientos por comparación y estructuras de heap y árbol
-//! rojo-negro.
-//!
-//! Especificación: 08_Efficient_Sort
-//!
-//! Contrato: las cuatro operaciones reciben `?*std.ArrayList(i32)` (o
-//! `?*const`) y devuelven `null` cuando la entrada es `null` (ausencia),
-//! distinta de una lista vacía presente. `quickSort` y `heapSort` ordenan en
-//! sitio y devuelven el mismo puntero; `mergeSort` y `redBlackTreeSort`
-//! devuelven una lista nueva del llamador sin tocar la entrada.
-//!
-//! Adaptaciones declaradas:
-//!   - **Ausencia**: `null` sobre el puntero al `ArrayList`, la forma nativa de
-//!     Zig; el contrato la usa porque una lista vacía no distingue ausencia.
-//!   - **Memoria**: Zig no tiene recolector. `mergeSort` y `redBlackTreeSort`
-//!     reciben el `Allocator` y el llamador libera la salida; el árbol guarda
-//!     su `Allocator` y lo usa `rbFree` para liberar nodos y raíz, y
-//!     `rbToSequence` para construir la salida (`deinit` con el mismo
-//!     allocator).
-//!   - **Heap plano**: el montículo vive en el slice `items` de la lista; los
-//!     hijos de `i` son `2 * i + 1` y `2 * i + 2`, sin nodos auxiliares.
-//!   - **Árbol**: `RedBlackNode` es el nodo propio (clave, contador, color e
-//!     hijos) y `RedBlackTree` guarda la raíz y el allocator. LLRB 2-3 sin
-//!     enlace al padre: `count` conserva los duplicados y ninguna inserción deja
-//!     un enlace rojo inclinado a la derecha.
-//!   - **Comparaciones**: `<`, `>` e igualdad sobre `i32`; sin restas de claves.
-//!
-//! Indicadores de fallo (valores representables, sin pánicos):
-//!   - **null**: las cuatro operaciones con entrada ausente; `heapBuild` y
-//!     `siftDown` con lista ausente; `siftDown` con `root >= active` o
-//!     `active > items.len` (sin mutar la lista); `rbInsert`, `rbEmpty` y
-//!     `rbToSequence` si falla una reserva (o con árbol ausente);
-//!     `rbRoot`/`rbLeft`/`rbRight` devuelven `null` cuando el enlace no existe.
+// efficient_sort — ordenamientos por comparación y estructuras de heap y árbol
+// rojo-negro.
+// 
+// Especificación: 08_Efficient_Sort
+// 
+// Contrato: las cuatro operaciones reciben `?*std.ArrayList(i32)` (o
+// `?*const`) y devuelven `null` cuando la entrada es `null` (ausencia),
+// distinta de una lista vacía presente. `quickSort` y `heapSort` ordenan en
+// sitio y devuelven el mismo puntero; `mergeSort` y `redBlackTreeSort`
+// devuelven una lista nueva del llamador sin tocar la entrada.
+// 
+// Adaptaciones declaradas:
+//   - **Ausencia**: `null` sobre el puntero al `ArrayList`, la forma nativa de
+//     Zig; el contrato la usa porque una lista vacía no distingue ausencia.
+//   - **Memoria**: Zig no tiene recolector. `mergeSort` y `redBlackTreeSort`
+//     reciben el `Allocator` y el llamador libera la salida; el árbol guarda
+//     su `Allocator` y lo usa `rbFree` para liberar nodos y raíz, y
+//     `rbToSequence` para construir la salida (`deinit` con el mismo
+//     allocator).
+//   - **Heap plano**: el montículo vive en el slice `items` de la lista; los
+//     hijos de `i` son `2 * i + 1` y `2 * i + 2`, sin nodos auxiliares.
+//   - **Árbol**: `RedBlackNode` es el nodo propio (clave, contador, color e
+//     hijos) y `RedBlackTree` guarda la raíz y el allocator. LLRB 2-3 sin
+//     enlace al padre: `count` conserva los duplicados y ninguna inserción deja
+//     un enlace rojo inclinado a la derecha.
+//   - **Comparaciones**: `<`, `>` e igualdad sobre `i32`; sin restas de claves.
+// 
+// Indicadores de fallo (valores representables, sin pánicos):
+//   - **null**: las cuatro operaciones con entrada ausente; `heapBuild` y
+//     `siftDown` con lista ausente; `siftDown` con `root >= active` o
+//     `active > items.len` (sin mutar la lista); `rbInsert`, `rbEmpty` y
+//     `rbToSequence` si falla una reserva (o con árbol ausente);
+//     `rbRoot`/`rbLeft`/`rbRight` devuelven `null` cuando el enlace no existe.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -58,8 +58,8 @@ fn swapValues(items: []i32, i: usize, j: usize) void {
     items[j] = temp;
 }
 
-/// Hoare con pivote en el índice central. Devuelve una frontera `j` con
-/// `low <= j < high`: no es la posición final del pivote.
+// Hoare con pivote en el índice central. Devuelve una frontera `j` con
+// `low <= j < high`: no es la posición final del pivote.
 fn partition(items: []i32, low: usize, high: usize) usize {
     const pivot = items[low + (high - low) / 2];
     var i = low;
@@ -80,8 +80,8 @@ fn partition(items: []i32, low: usize, high: usize) usize {
     }
 }
 
-/// Recurre sobre la partición menor e itera la mayor: la pila queda acotada por
-/// O(log n) aunque la partición sea muy desequilibrada.
+// Recurre sobre la partición menor e itera la mayor: la pila queda acotada por
+// O(log n) aunque la partición sea muy desequilibrada.
 fn quickSortRange(items: []i32, low: usize, high: usize) void {
     var lo = low;
     var hi = high;
@@ -97,7 +97,7 @@ fn quickSortRange(items: []i32, low: usize, high: usize) void {
     }
 }
 
-/// Sorts in place and returns the original list; null represents absence.
+// Sorts in place and returns the original list; null represents absence.
 pub fn quickSort(list: ?*std.ArrayList(i32)) ?*std.ArrayList(i32) {
     const target = list orelse return null;
     const items = target.items;
@@ -109,7 +109,7 @@ pub fn quickSort(list: ?*std.ArrayList(i32)) ?*std.ArrayList(i32) {
 
 // --- Merge Sort ----------------------------------------------------------
 
-/// Fusión manual estable: en caso de empate gana la cabeza izquierda.
+// Fusión manual estable: en caso de empate gana la cabeza izquierda.
 fn merge(left: []const i32, right: []const i32, out: []i32) void {
     var i: usize = 0;
     var j: usize = 0;
@@ -136,7 +136,7 @@ fn merge(left: []const i32, right: []const i32, out: []i32) void {
     }
 }
 
-/// Divide por mitades y fusiona; `buffer` tiene la misma longitud que `items`.
+// Divide por mitades y fusiona; `buffer` tiene la misma longitud que `items`.
 fn mergeSortRange(items: []i32, buffer: []i32) void {
     if (items.len <= 1) {
         return;
@@ -148,8 +148,8 @@ fn mergeSortRange(items: []i32, buffer: []i32) void {
     @memcpy(items, buffer[0..items.len]);
 }
 
-/// Returns a new list owned by the caller, who must deinit it with allocator.
-/// Null represents absent input or allocation failure.
+// Returns a new list owned by the caller, who must deinit it with allocator.
+// Null represents absent input or allocation failure.
 pub fn mergeSort(allocator: Allocator, list: ?*const std.ArrayList(i32)) ?std.ArrayList(i32) {
     const input = list orelse return null;
     const values = input.items;
@@ -168,8 +168,8 @@ pub fn mergeSort(allocator: Allocator, list: ?*const std.ArrayList(i32)) ?std.Ar
 
 // --- Heap Sort -----------------------------------------------------------
 
-/// Restaura el max-heap sobre el prefijo [0, n) descendiendo desde `root`.
-/// Precondición: 0 <= root < n <= items.len.
+// Restaura el max-heap sobre el prefijo [0, n) descendiendo desde `root`.
+// Precondición: 0 <= root < n <= items.len.
 fn siftDownRange(items: []i32, n: usize, root: usize) void {
     const half = n / 2;
     var current = root;
@@ -191,7 +191,7 @@ fn siftDownRange(items: []i32, n: usize, root: usize) void {
     }
 }
 
-/// Construcción bottom-up del max-heap plano: O(n).
+// Construcción bottom-up del max-heap plano: O(n).
 fn heapBuildRange(items: []i32) void {
     var i = items.len / 2;
     while (i > 0) {
@@ -200,7 +200,7 @@ fn heapBuildRange(items: []i32) void {
     }
 }
 
-/// Sorts in place and returns the original list; null represents absence.
+// Sorts in place and returns the original list; null represents absence.
 pub fn heapSort(list: ?*std.ArrayList(i32)) ?*std.ArrayList(i32) {
     const target = list orelse return null;
     const items = target.items;
@@ -217,14 +217,14 @@ pub fn heapSort(list: ?*std.ArrayList(i32)) ?*std.ArrayList(i32) {
     return target;
 }
 
-/// Test surface: builds a heap in place and returns the list, or null if absent.
+// Test surface: builds a heap in place and returns the list, or null if absent.
 pub fn heapBuild(list: ?*std.ArrayList(i32)) ?*std.ArrayList(i32) {
     const target = list orelse return null;
     heapBuildRange(target.items);
     return target;
 }
 
-/// Test surface: requires root < active <= list length; invalid calls return null.
+// Test surface: requires root < active <= list length; invalid calls return null.
 pub fn siftDown(list: ?*std.ArrayList(i32), active: usize, root: usize) ?*std.ArrayList(i32) {
     const target = list orelse return null;
     if (root >= active or active > target.items.len) {
@@ -245,8 +245,8 @@ fn flip(color: Color) Color {
     return if (color == .red) .black else .red;
 }
 
-/// Rotación izquierda: el hijo derecho asciende, hereda el color del nodo que
-/// baja y el que baja queda rojo.
+// Rotación izquierda: el hijo derecho asciende, hereda el color del nodo que
+// baja y el que baja queda rojo.
 fn rotateLeft(node: *RedBlackNode) *RedBlackNode {
     const child = node.right orelse return node;
     node.right = child.left;
@@ -275,10 +275,10 @@ fn flipColors(node: *RedBlackNode) void {
     }
 }
 
-/// Inserción LLRB 2-3 de referencia, sin enlaces al padre. Devuelve la raíz del
-/// subárbol, que puede quedar roja: ennegrecerla es tarea de rbInsert. Solo
-/// devuelve `null` si falla la reserva del nodo hoja, y en ese caso no se ha
-/// reservado ningún nodo.
+// Inserción LLRB 2-3 de referencia, sin enlaces al padre. Devuelve la raíz del
+// subárbol, que puede quedar roja: ennegrecerla es tarea de rbInsert. Solo
+// devuelve `null` si falla la reserva del nodo hoja, y en ese caso no se ha
+// reservado ningún nodo.
 fn insertNode(allocator: Allocator, node: ?*RedBlackNode, value: i32) ?*RedBlackNode {
     const current = node orelse {
         const fresh = allocator.create(RedBlackNode) catch return null;
@@ -309,7 +309,7 @@ fn insertNode(allocator: Allocator, node: ?*RedBlackNode, value: i32) ?*RedBlack
     return root;
 }
 
-/// Emisión in-order: cada clave se emite `count` veces.
+// Emisión in-order: cada clave se emite `count` veces.
 fn appendInOrder(
     allocator: Allocator,
     node: ?*const RedBlackNode,
@@ -331,14 +331,14 @@ fn freeNodes(allocator: Allocator, node: ?*RedBlackNode) void {
     allocator.destroy(current);
 }
 
-/// Test surface: the allocator owns the tree and its nodes until rbFree.
+// Test surface: the allocator owns the tree and its nodes until rbFree.
 pub fn rbEmpty(allocator: Allocator) ?*RedBlackTree {
     const tree = allocator.create(RedBlackTree) catch return null;
     tree.* = .{ .root = null, .allocator = allocator };
     return tree;
 }
 
-/// Test surface: inserts and repairs the tree; null indicates allocation failure.
+// Test surface: inserts and repairs the tree; null indicates allocation failure.
 pub fn rbInsert(tree: *RedBlackTree, value: i32) ?*RedBlackTree {
     const root = insertNode(tree.allocator, tree.root, value) orelse return null;
     root.color = .black;
@@ -346,7 +346,7 @@ pub fn rbInsert(tree: *RedBlackTree, value: i32) ?*RedBlackTree {
     return tree;
 }
 
-/// Test surface: the caller must deinit the returned list with the tree allocator.
+// Test surface: the caller must deinit the returned list with the tree allocator.
 pub fn rbToSequence(tree: *const RedBlackTree) ?std.ArrayList(i32) {
     var result: std.ArrayList(i32) = .empty;
     appendInOrder(tree.allocator, tree.root, &result) catch {
@@ -356,7 +356,7 @@ pub fn rbToSequence(tree: *const RedBlackTree) ?std.ArrayList(i32) {
     return result;
 }
 
-/// Libera los nodos y la raíz con el allocator que guarda el árbol.
+// Libera los nodos y la raíz con el allocator que guarda el árbol.
 pub fn rbFree(tree: *RedBlackTree) void {
     const allocator = tree.allocator;
     freeNodes(allocator, tree.root);
@@ -387,8 +387,8 @@ pub fn rbRight(node: *const RedBlackNode) ?*const RedBlackNode {
     return node.right;
 }
 
-/// Returns a new list owned by the caller, who must deinit it with allocator.
-/// Null represents absent input or allocation failure.
+// Returns a new list owned by the caller, who must deinit it with allocator.
+// Null represents absent input or allocation failure.
 pub fn redBlackTreeSort(allocator: Allocator, list: ?*const std.ArrayList(i32)) ?std.ArrayList(i32) {
     const input = list orelse return null;
     const tree = rbEmpty(allocator) orelse return null;
